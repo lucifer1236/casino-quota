@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>:root{color-scheme:dark;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}html,body{background:#0a0c0b}body{margin:0;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Casino Quota</title>
-<meta name="claude:search" content="A single-player casino game built around a daily money quota. Start with $1000, play blackjack, European roulette, slots, video poker and baccarat against a five-minute day timer, reach the quota to earn stars, and spend stars and yellow dollars on upgrades, shop items, quests and collectable gear cases. Roguelike structure with difficulty levels, daily events and achievements. Virtual money only. Dark, brass-and-felt casino look.">
+<meta name="claude:search" content="A single-player casino game built around a daily money quota. Start with $1000, play blackjack, European roulette, slots, video poker and baccarat against a five-minute day timer, reach the quota to earn stars, and spend stars and yellow dollars on upgrades, shop items, quests and collectable gear cases. Roguelike structure with difficulty levels, daily events and achievements. Virtual money only. Dark, brass-and-felt casino look. Optional run modifiers raise the challenge for bonus stars.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
 <style>
@@ -300,6 +300,24 @@ button.gb{text-transform:none;letter-spacing:.02em;font-size:11px}
 .head .stars.yel{color:var(--yel)}
 .gain.yel{color:var(--yel)}
 .up button.yb{width:100px;letter-spacing:.06em}
+/* late tier, flashes, stamps and transitions */
+.up.lkd{opacity:.5}.up.lkd .nm{color:var(--mute)}
+.up.flash{animation:upflash .9s ease-out}
+@keyframes upflash{0%{background:rgba(200,169,107,.28)}100%{background:transparent}}
+.modrow span{display:block;padding-right:10px}.modrow i{font-style:normal;color:var(--brass);font-size:11px;margin-left:6px}.modrow small{display:block;color:var(--mute);font-size:11.5px;line-height:1.3;margin-top:2px}
+.modrow button{flex:none}
+.stamp{display:inline-block;border:1.5px solid;border-radius:4px;padding:3px 10px;font:700 10px/1.2 var(--sans);letter-spacing:.24em;text-transform:uppercase;margin-bottom:8px;transform:rotate(-2deg)}
+.stamp.ok{color:var(--brass);border-color:var(--brass)}.stamp.sv{color:#d8666e;border-color:#d8666e}
+.overp{background:radial-gradient(120% 80% at 50% 0,rgba(163,35,44,.14),transparent 70%),var(--panel)}
+@media (prefers-reduced-motion:no-preference){
+ .vrise>*{animation:vrise .5s cubic-bezier(.2,.7,.2,1) both}
+ .vrise>*:nth-child(2){animation-delay:.05s}.vrise>*:nth-child(3){animation-delay:.1s}.vrise>*:nth-child(4){animation-delay:.15s}.vrise>*:nth-child(5){animation-delay:.2s}.vrise>*:nth-child(n+6){animation-delay:.25s}
+ @keyframes vrise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+ .stamp{animation:stampin .45s cubic-bezier(.2,1.3,.4,1) .25s both}
+ @keyframes stampin{from{opacity:0;transform:rotate(-2deg) scale(1.7)}to{opacity:1;transform:rotate(-2deg) scale(1)}}
+ .overp .fig{animation:overin 1.1s ease-out both}
+ @keyframes overin{from{opacity:0;letter-spacing:.12em}to{opacity:1;letter-spacing:normal}}
+}
 </style>
 <main id="app"></main>
 <script>
@@ -318,19 +336,29 @@ const UP=[
  {id:'pkpair',n:'High Pair',cur0:'Video poker: jacks or better pays 1 to 1',fx:l=>`Video poker: jacks or better pays ${[1,1.25,1.5][l]} to 1`},
  {id:'pkstr',n:'Straight Shooter',cur0:'Video poker: straight pays 4, flush pays 5',fx:l=>`Video poker: straight pays ${4+l}, flush pays ${5+l}`},
  {id:'bccom',n:'Commission Waiver',cur0:'Baccarat: banker pays 0.95 to 1',fx:l=>`Baccarat: banker pays ${[.95,.97,.99][l]} to 1`},
- {id:'bctie',n:'Tie Breaker',cur0:'Baccarat: tie pays 8 to 1',fx:l=>`Baccarat: tie pays ${8+l} to 1`}];
-const pct=l=>PD[l]||0,pctW=l=>PW[l]||0,STARCOST=[2,5],cost=id=>STARCOST[S.own[id]||0];
+ {id:'bctie',n:'Tie Breaker',cur0:'Baccarat: tie pays 8 to 1',fx:l=>`Baccarat: tie pays ${8+l} to 1`},
+ {id:'hroll',n:'High Roller',min:8,sc:[4,9],fx:l=>`Wins of $1,000 or more pay ${10*l}% more`},
+ {id:'cush',n:'Cushion',min:8,sc:[4,9],fx:l=>`Losses of $500 or more cost ${10*l}% less`},
+ {id:'qhunt',n:'Quest Hunter',min:8,sc:[4,9],fx:l=>`Quest rewards are ${25*l}% bigger`},
+ {id:'bankb',n:'Bankroll Boost',min:10,sc:[5,10],fx:l=>`Start each day with ${2*l}% more money`},
+ {id:'pours',n:'Long Pours',min:10,sc:[5,10],fx:l=>`Shop items last ${25*l}% longer`}];
+const pct=l=>PD[l]||0,pctW=l=>PW[l]||0,STARCOST=[2,5],cost=id=>{const u=UP.find(x=>x.id===id);return((u&&u.sc)||STARCOST)[S.own[id]||0]};
 const $=id=>document.getElementById(id),fmt=n=>(n<0?'−$':'$')+Math.abs(Math.round(n)).toLocaleString();
-const DIFFS={easy:{n:'Easy',m:1.3,g:.01},normal:{n:'Normal',m:1.5,g:.02},hard:{n:'Hard',m:1.75,g:.03}};let DIFF='normal';try{const d0=localStorage.getItem('cq_diff');if(DIFFS[d0])DIFF=d0}catch(e){}
-const dm=d=>{const x=DIFFS[S.diff||'normal'];return x.m+x.g*Math.max(0,(d||S.day)-1)},dpct=k=>Math.round((DIFFS[k].m-1)*100),dgr=k=>Math.round(DIFFS[k].g*100);
-const quotaFor=(d,ev)=>{ev=ev===undefined?S.ev:ev;return Math.round(S.prevEnd*dm(d)*(1-.05*(S.own.shark||0))*(has('crown')?.9:1)*(ev==='rush'?.9:1)*(ev==='tax'?.85:1))}; // a set percentage more than the balance you ended the previous day with
+const DIFFS={easy:{n:'Easy',m:1.3,g:.01},normal:{n:'Normal',m:1.5,g:.02},hard:{n:'Hard',m:1.7,g:.03}};let DIFF='normal';try{const d0=localStorage.getItem('cq_diff');if(DIFFS[d0])DIFF=d0}catch(e){}
+const dm=d=>{const x=DIFFS[S.diff||'normal'];return x.m+x.g*Math.max(0,(d||S.day)-1)+.02*Math.pow(Math.max(0,(d||S.day)-8),1.5)},dpct=k=>Math.round((DIFFS[k].m-1)*100),dgr=k=>Math.round(DIFFS[k].g*100);
+const quotaFor=(d,ev)=>{ev=ev===undefined?S.ev:ev;return Math.round(S.prevEnd*dm(d)*(1-.05*(S.own.shark||0))*(has('crown')?.9:1)*(hasMod('tight')?1.1:1)*(ev==='rush'?.9:1)*(ev==='tax'?.85:1))}; // a set percentage more than the balance you ended the previous day with
+const MODS={lean:{n:'Lean Start',d:'Start with $500 instead of $1,000.',b:25},bare:{n:'Empty Pockets',d:'No starting Whiskeys.',b:10},brisk:{n:'Short Days',d:'Each day is 60 seconds shorter.',b:20},tight:{n:'Tough Crowd',d:'Every quota is 10% higher.',b:25},heavy:{n:'Heavy Losses',d:'Losses cost 15% more.',b:25}};
+let MODSEL={};try{const m0=JSON.parse(localStorage.getItem('cq_mods')||'{}')||{};Object.keys(MODS).forEach(k=>{if(m0[k])MODSEL[k]=true})}catch(e){}
 let S,tick=null;
-function newRun(){shuffle();S={ev:null,diff:DIFF,st:{w:0,l:0,big:0,peak:START},bank:START,day:1,stars:0,own:{},t:DAY_SECS,startBank:START,prevEnd:START,yel:0,yown:{},inv:{whiskey:2},fx:{},quests:[],qToday:[],streak:0,gear:{owned:{},eq:{}},gd:{},caseRes:null,cf:{pick:'h',cur:'s',wager:1,rot:0,last:[],res:'',spinning:false},view:'upgrades'};newQuest();draw()}
+const hasMod=k=>!!(S&&S.mods&&S.mods[k]),modBonus=()=>Object.keys(MODS).reduce((t,k)=>t+(hasMod(k)?MODS[k].b:0),0),modNames=()=>Object.keys(MODS).filter(hasMod).map(k=>MODS[k].n).join(', ');
+function modInit(){if(S.mods.lean){S.bank=S.startBank=S.prevEnd=500;S.st.peak=500}if(S.mods.bare)delete S.inv.whiskey}
+function modToggle(k){MODSEL[k]=!MODSEL[k];try{localStorage.setItem('cq_mods',JSON.stringify(MODSEL))}catch(e){}const p=S.pane,cn=S.cn;newRun();S.view='start';S.pane=p;S.cn=cn;draw()}
+function newRun(){shuffle();S={ev:null,diff:DIFF,st:{w:0,l:0,big:0,peak:START},bank:START,day:1,stars:0,own:{},t:DAY_SECS,startBank:START,prevEnd:START,yel:0,yown:{},inv:{whiskey:2},fx:{},quests:[],qToday:[],streak:0,gear:{owned:{},eq:{}},gd:{},caseRes:null,cf:{pick:'h',cur:'s',wager:1,rot:0,last:[],res:'',spinning:false},view:'upgrades',mods:Object.assign({},MODSEL)};modInit();newQuest();draw()}
 /* cases and gear */
 const RAR={c:{n:'Common',w:55,col:'#cfc8b4'},r:{n:'Rare',w:28,col:'#6fb2c9'},e:{n:'Epic',w:13,col:'#b8586a'},l:{n:'Legendary',w:4,col:'#e0bf6a'}};
 const SLOTS=['Hand','Neck','Wrist','Ring','Head','Eye','Pocket','Feet'],CASE_COST=1000,DUP_BACK=400;
 /* shop and case prices grow with your closing balance, so yellow dollars keep the same buying power */
-const pm=()=>Math.max(1,Math.round((S.prevEnd||START)/150)/10),iprice=it=>Math.round(it.p*pm()/10)*10,caseCost=()=>Math.round(CASE_COST*pm()/10)*10,dupBack=()=>Math.round(caseCost()*.4);
+const pm=()=>Math.pow(Math.max(1,Math.round((S.prevEnd||START)/150)/10),1.15),iprice=it=>Math.round(it.p*pm()*(1-.1*yl('hag'))/10)*10,caseCost=()=>Math.round(CASE_COST*pm()*(1-.2*yl('cdisc'))/10)*10,dupBack=()=>Math.round(caseCost()*.4);
 const GEAR=[
  {id:'lglove',n:'Lucky Gloves',slot:'Hand',r:'c',d:'Slot wins pay 10% more.'},
  {id:'locket',n:'Silver Locket',slot:'Neck',r:'c',d:'Roulette wins pay 10% more.'},
@@ -370,10 +398,20 @@ const GEAR=[
  {id:'phoenix',n:'Phoenix Feather',slot:'Pocket',r:'l',d:'Once per run, a missed quota is forgiven.'},
  {id:'goldboots',n:'Golden Boots',slot:'Feet',r:'l',d:'Each day lasts 60 seconds longer.'},
  {id:'twin',n:'Twin Ring',slot:'Ring',r:'l',d:'The first win each day pays double.'},
- {id:'tophat',n:'Top Hat',slot:'Head',r:'l',d:'All winnings are 15% bigger.'}];
+ {id:'tophat',n:'Top Hat',slot:'Head',r:'l',d:'All winnings are 15% bigger.'},
+ {id:'hrring',n:'High Roller Ring',slot:'Ring',r:'e',d:'Wins of $500 or more pay 20% more.'},
+ {id:'nightcap',n:'Night Cap',slot:'Head',r:'e',d:'Each day lasts 30 seconds longer.'},
+ {id:'ledger',n:'Pit Boss Ledger',slot:'Pocket',r:'e',d:'Passing a day earns 1 extra star.'},
+ {id:'spurs',n:'Silver Spurs',slot:'Feet',r:'e',d:'The first loss each day costs half.'},
+ {id:'choker',n:'Pearl Choker',slot:'Neck',r:'e',d:'Shop items last 25% longer.'},
+ {id:'halo',n:'Golden Halo',slot:'Head',r:'l',d:'Wins pay 10% more and losses cost 10% less.'},
+ {id:'fortune',n:"Fortune's Wheel",slot:'Neck',r:'l',d:'The first 3 wins each day pay 50% more.'},
+ {id:'kingmaker',n:'Kingmaker Ring',slot:'Ring',r:'l',d:'Quest rewards are doubled.'},
+ {id:'stride',n:"Gambler's Stride",slot:'Feet',r:'l',d:'Start each day with 5% more money.'},
+ {id:'eclipse',n:'Eclipse Watch',slot:'Wrist',r:'l',act:'Add 60 seconds',bt:'+60 seconds',d:'Once per day, add 60 seconds to the day timer.'}];
 const EVEN=new Set(['red','black','odd','even','low','high']);
 const gi=id=>GEAR.find(g=>g.id===id),has=id=>Object.values(S.gear.eq).includes(id);
-function gearIcon(id){const G="fill='url(#gx)'",L="fill='none' stroke='url(#gx)' stroke-width='2.600' stroke-linecap='round'";let g='';
+function gearIcon(id){if(GI2[id])return `<svg viewBox='0 0 40 40' class='gi' aria-hidden='true'><defs><linearGradient id='gx' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#f1dfaa'/><stop offset='.55' stop-color='#c8a96b'/><stop offset='1' stop-color='#8a6f35'/></linearGradient></defs>${GI2[id]}</svg>`;const G="fill='url(#gx)'",L="fill='none' stroke='url(#gx)' stroke-width='2.600' stroke-linecap='round'";let g='';
  if(id==='lglove'||id==='glove')g=`<path d='M11 22V9a2.600 2.600 0 015.200 0v9M16.200 17V6a2.600 2.600 0 015.200 0v11M21.400 17V7a2.600 2.600 0 015.200 0v11M26.600 18V10a2.600 2.600 0 015.200 0v14c0 8-4 12-11 12-7 0-9-5-12-10l-1-2c-1-2 1-4 3-3z' ${G}/><rect x='11' y='33' width='20' height='4' rx='1.500' fill='#0b0d0c' opacity='.45'/>`;
  else if(id==='chain')g=`<path d='M6 8C8 32 32 32 34 8' ${L}/><g fill='none' stroke='#0b0d0c' stroke-width='1' opacity='.5'><path d='M10 18l3 3M16 25l3 2M24 26l3-2M30 21l3-3'/></g>`;
  else if(id==='locket')g=`<path d='M13 4C13 14 16 17 20 18C24 17 27 14 27 4' ${L}/><circle cx='20' cy='28' r='9.500' ${G}/><circle cx='20' cy='28' r='5.500' fill='none' stroke='#0b0d0c' stroke-width='1' opacity='.45'/>`;
@@ -412,6 +450,17 @@ function gearIcon(id){const G="fill='url(#gx)'",L="fill='none' stroke='url(#gx)'
  else if(id==='eye')g=`<path d='M2 20C9 10 31 10 38 20 31 30 9 30 2 20z' fill='#0b0d0c' stroke='url(#gx)' stroke-width='2'/><circle cx='20' cy='20' r='8.500' fill='none' stroke='url(#gx)' stroke-width='2.500'/><circle cx='20' cy='20' r='4.500' fill='#d8323e'/><circle cx='18.500' cy='18.500' r='1.400' fill='#fff' opacity='.8'/><path d='M20 6v5M20 29v5M6 20h4M30 20h4' stroke='#c8a96b' stroke-width='1.400' stroke-linecap='round'/>`;
  else if(id==='tophat')g=`<ellipse cx='20' cy='32' rx='16' ry='4.500' ${G}/><rect x='10' y='6' width='20' height='26' rx='2' ${G}/><rect x='10' y='24' width='20' height='5' fill='#a8222d'/>`;
  return `<svg viewBox='0 0 40 40' class='gi' aria-hidden='true'><defs><linearGradient id='gx' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#f1dfaa'/><stop offset='.55' stop-color='#c8a96b'/><stop offset='1' stop-color='#8a6f35'/></linearGradient></defs>${g}</svg>`}
+const GI2={
+ hrring:`<ellipse cx='20' cy='28' rx='11' ry='9' fill='none' stroke='url(#gx)' stroke-width='4.500'/><rect x='13' y='7' width='14' height='14' rx='2' transform='rotate(45 20 14)' fill='#2d5f86'/><path d='M20 7l7 7-7 7-7-7z' fill='none' stroke='#9fd0f0' stroke-width='1' opacity='.6'/>`,
+ nightcap:`<path d='M8 30C6 14 14 6 24 6c-5 4-6 10-4 16 2 5 7 8 14 8z' fill='url(#gx)'/><circle cx='31' cy='9' r='2.200' fill='#f1dfaa'/><circle cx='35' cy='16' r='1.400' fill='#f1dfaa'/>`,
+ ledger:`<rect x='7' y='5' width='26' height='31' rx='3' fill='#3b2a22'/><rect x='11' y='5' width='22' height='31' rx='2' fill='#efe9db'/><path d='M15 13h14M15 19h14M15 25h9' stroke='#8a6f35' stroke-width='1.600'/><path d='M7 5v31' stroke='url(#gx)' stroke-width='3'/>`,
+ spurs:`<path d='M6 28h20' stroke='url(#gx)' stroke-width='4' stroke-linecap='round'/><circle cx='31' cy='28' r='6' fill='none' stroke='url(#gx)' stroke-width='2.600'/><path d='M31 18v4M31 34v4M21 28h4M37 28h3M24 21l3 3M24 35l3-3M38 21l-3 3' stroke='url(#gx)' stroke-width='2.200' stroke-linecap='round'/>`,
+ choker:`<g fill='#efe9db'><circle cx='6' cy='14' r='3.200'/><circle cx='11' cy='22' r='3.200'/><circle cx='17' cy='27' r='3.200'/><circle cx='23' cy='27' r='3.200'/><circle cx='29' cy='22' r='3.200'/><circle cx='34' cy='14' r='3.200'/></g><circle cx='20' cy='31' r='5' fill='#fff'/><circle cx='18.500' cy='29.500' r='1.600' fill='#d8d2c2'/>`,
+ halo:`<ellipse cx='20' cy='11' rx='14' ry='5' fill='none' stroke='url(#gx)' stroke-width='3.600'/><path d='M12 36c0-9 3-14 8-14s8 5 8 14z' fill='#efe9db' opacity='.85'/><circle cx='20' cy='19' r='5' fill='#efe9db'/>`,
+ fortune:`<circle cx='20' cy='20' r='15' fill='none' stroke='url(#gx)' stroke-width='3'/><circle cx='20' cy='20' r='3.500' fill='url(#gx)'/><path d='M20 5v12M20 23v12M5 20h12M23 20h12M9.500 9.500l8 8M22.500 22.500l8 8M30.500 9.500l-8 8M17.500 22.500l-8 8' stroke='url(#gx)' stroke-width='2'/>`,
+ kingmaker:`<ellipse cx='20' cy='29' rx='11' ry='8' fill='none' stroke='url(#gx)' stroke-width='4.500'/><path d='M11 20L9 8l6 5 5-9 5 9 6-5-2 12z' fill='url(#gx)'/><circle cx='20' cy='15' r='1.800' fill='#c4303c'/>`,
+ stride:`<path d='M10 4h13v18l10 4c3 1 4 4 4 8v3H7V4z' fill='url(#gx)'/><path d='M10 30h27' stroke='#0b0d0c' stroke-width='2' opacity='.45'/><path d='M30 6l1.500 3.500 3.500 1.500-3.500 1.500L30 16l-1.500-3.500L25 11l3.500-1.500z' fill='#fff'/>`,
+ eclipse:`<circle cx='20' cy='20' r='14' fill='#0b0d0c' stroke='url(#gx)' stroke-width='2.600'/><circle cx='24' cy='17' r='10' fill='url(#gx)'/><circle cx='20' cy='20' r='11' fill='#0b0d0c' opacity='.0'/><path d='M20 9v3M20 28v3M9 20h3M28 20h3' stroke='url(#gx)' stroke-width='1.800'/>`};
 function openCase(){const free=(REC.tok|0)>0;if(!free&&S.yel<caseCost())return;if(free){REC.tok--;recSave()}else S.yel-=caseCost();
  let t=Math.random()*100,rk='c';for(const k of Object.keys(RAR)){if((t-=RAR[k].w)<0){rk=k;break}}
  const pool=GEAR.filter(g=>g.r===rk),it=pool[rnd(pool.length)],dup=!!S.gear.owned[it.id];
@@ -433,7 +482,7 @@ function gearBtns(){return gActs().map(g=>{const st=S.gd[g.id]||0;
  if(g.id==='sleeve'){const b=S.bj,can=b.phase==='play'&&!st&&cur().c.length>=2;return `<button class='fxb gb' ${can?'':'disabled'} onclick="gearUse('sleeve')">${st?'Sleeve used':g.bt}</button>`}
  if(g.id==='oracle'&&S.gd.nextIdx!=null)return `<span class='fxp'>Next spin <b>${({g:'Green',r:'Red',b:'Black'})[colOf(WHEEL[S.gd.nextIdx])]}</b></span>`;
  if(g.id==='scope'&&S.gd.nextFin)return `<span class='fxp'>Next <b>${S.gd.nextFin.map(k=>SYM[k].n).join(' · ')}</b></span>`;
- if(g.id==='oracle'||g.id==='scope'||g.id==='sneakers')return `<button class='fxb gb' ${st||S.timeUp?'disabled':''} onclick="gearUse('${g.id}')">${st?g.n+' used':g.bt}</button>`;
+ if(g.id==='oracle'||g.id==='scope'||g.id==='sneakers'||g.id==='eclipse')return `<button class='fxb gb' ${st||S.timeUp?'disabled':''} onclick="gearUse('${g.id}')">${st?g.n+' used':g.bt}</button>`;
  if(g.id==='eye'){const can=S.bj.phase==='play'&&!S.bj.peek&&!st;return `<button class='fxb gb' ${can?'':'disabled'} onclick="gearUse('eye')">${st?'Eye used':'Reveal card'}</button>`}
  if(g.id==='watch'){const can=S.bj.phase==='done'&&S.bj.pre!=null&&!st&&!S.timeUp;return `<button class='fxb gb' ${can?'':'disabled'} onclick="gearUse('watch')">${st?'Watch used':'Undo hand'}</button>`}
  return st===1?`<span class='fxp'>${g.bt} <b>armed</b></span>`:`<button class='fxb gb' ${st||S.timeUp?'disabled':''} onclick="gearUse('${g.id}')">${st?g.bt+' used':'Arm '+g.bt.toLowerCase()}</button>`}).join('')}
@@ -444,6 +493,7 @@ function gearUse(id){if(S.view!=='day'||S.gd[id]||S.timeUp&&id!=='watch')return;
  if(id==='oracle'){S.gd.oracle=2;S.gd.nextIdx=rnd(37)}
  else if(id==='scope'){S.gd.scope=2;S.gd.nextFin=[slPick(),slPick(),slPick()]}
  else if(id==='sneakers'){S.gd.sneakers=2;S.t+=30;upd()}
+ else if(id==='eclipse'){S.gd.eclipse=2;S.t+=60;upd()}
  else S.gd[id]=1;
  const e=$('fxgear');if(e)e.innerHTML=gearBtns()}
 /* quests */
@@ -467,15 +517,15 @@ const QT=[
 function qReward(diff,d){const r=Math.random();
  if(r<.4)return{k:'s',n:diff};
  if(r<.75)return{k:'y',n:R50((200+rnd(4)*100)*diff*(1+.2*(d-1)))};
- return{k:'i',id:ITEMS[rnd(ITEMS.length)].id,n:diff>=3?2:1}}
+ const pool=ITEMS.filter(x=>!x.min||d>=x.min);return{k:'i',id:pool[rnd(pool.length)].id,n:diff>=3?2:1}}
 const qRewTxt=r=>r.k==='s'?`★ ${r.n}`:r.k==='y'?fmtY(r.n):`${r.n>1?r.n+' × ':''}${ITEMS.find(x=>x.id===r.id).n}`;
 function newQuest(){const used=new Set((S.quests||[]).map(q=>q.type));
  let t,n=0;const mx=S.day<2?1:S.day<4?2:3;do{t=QT[rnd(QT.length)](S.day)}while((used.has(t.type)||t.diff>mx||(S.day<2&&(t.type==='slwin'||t.type==='sl3'))||(S.day<3&&(t.type==='pkwin'||t.type==='pkflush'))||(S.day<4&&t.type==='bcwin'))&&n++<60);
  const q={type:t.type,goal:t.goal,prog:0,diff:t.diff,txt:t.txt(t.goal),rew:qReward(t.diff,S.day),fresh:true,d:S.day};
  S.quests=S.quests||[];if(S.quests.length>=4)S.quests.shift();S.quests.push(q)}
 function qToast(m){let c=document.getElementById('qtc');if(!c){c=document.createElement('div');c.id='qtc';document.body.appendChild(c)}const e=document.createElement('div');e.className='qtoast';e.innerHTML=m;c.appendChild(e);setTimeout(()=>e.remove(),4200)}
-function qDone(q){q.done=true;const r=q.rew;
- if(r.k==='s')S.stars+=r.n;else if(r.k==='y')S.yel+=Math.round(r.n*(has('scarf')?1.2:1));else S.inv[r.id]=(S.inv[r.id]||0)+r.n;
+function qDone(q){q.done=true;const qm=(1+.25*(S.own.qhunt||0))*(has('kingmaker')?2:1),r0=q.rew,r=r0.k==='i'?r0:{k:r0.k,n:r0.k==='s'?Math.round(r0.n*qm):Math.round(r0.n*(has('scarf')?1.2:1)*qm)};
+ if(r.k==='s')S.stars+=r.n;else if(r.k==='y')S.yel+=r.n;else S.inv[r.id]=(S.inv[r.id]||0)+r.n;
  S.quests=S.quests.filter(x=>x!==q);S.qToday=S.qToday||[];S.qToday.push({txt:q.txt,rew:qRewTxt(r)});
  qToast(`<span class='cap'>Quest complete</span><b>${q.txt}</b><span class='brass'>${qRewTxt(r)}</span>`)}
 function qEv(t,n){(S.quests||[]).slice().forEach(q=>{if(q.type===t&&!q.done){q.prog=Math.min(q.goal,q.prog+(n||1));if(q.prog>=q.goal)qDone(q)}})}
@@ -501,23 +551,30 @@ const ITEMS=[
  {id:'hour',n:'Hourglass',p:650,inst:'Added 45 seconds to the clock',d:'Adds 45 seconds to the day timer right away'},
  {id:'env',n:'Cash Envelope',p:350,inst:'Added $400 to your bank',d:'Adds $400 to your bank right away'},
  {id:'scroll',n:'Quest Scroll',p:500,inst:'A new quest was added',d:'Gives you a new quest right away'},
- {id:'lstar',n:'Falling Star',p:1500,inst:'Gained 1 star',d:'Gives you 1 star right away'}];
+ {id:'lstar',n:'Falling Star',p:1500,inst:'Gained 1 star',d:'Gives you 1 star right away'},
+ {id:'armor',n:'Armored Case',p:2200,secs:90,min:8,d:'Losses are cut by 75% for 90 seconds'},
+ {id:'goldrush',n:'Gold Rush',p:3000,secs:40,min:8,d:'Every win pays 2.5 times as much for 40 seconds'},
+ {id:'overtime',n:'Overtime',p:1800,inst:'Added 2 minutes to the clock',min:10,d:'Adds 2 minutes to the day timer right away'},
+ {id:'bundle',n:'Star Bundle',p:5000,inst:'Gained 3 stars',min:10,d:'Gives you 3 stars right away'}];
 const fxOn=id=>(S.fx&&S.fx[id]||0)>0,mmss=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
 function fxTick(){const fz=fxOn('watch');for(const k of Object.keys(S.fx)){if(--S.fx[k]<=0)delete S.fx[k]}return fz}
-function useItem(id){const it=ITEMS.find(x=>x.id===id);if(!it||S.timeUp||S.view!=='day'||!(S.inv[id]>0)||fxOn(id))return;S.inv[id]--;if(it.inst){if(id==='hour')S.t+=45;else if(id==='env')S.bank+=400;else if(id==='scroll')newQuest();else if(id==='lstar')S.stars++;qToast(it.inst);qEv('use');const u0=$('fxuse');if(u0)u0.innerHTML=fxUse();upd();return}S.fx[id]=it.secs;qEv('use');const a=$('fxact'),u=$('fxuse');if(a)a.innerHTML=fxAct();if(u)u.innerHTML=fxUse()}
+function useItem(id){const it=ITEMS.find(x=>x.id===id);if(!it||S.timeUp||S.view!=='day'||!(S.inv[id]>0)||fxOn(id))return;S.inv[id]--;if(it.inst){if(id==='hour')S.t+=45;else if(id==='env')S.bank+=400;else if(id==='scroll')newQuest();else if(id==='lstar')S.stars++;else if(id==='overtime')S.t+=120;else if(id==='bundle')S.stars+=3;qToast(it.inst);qEv('use');const u0=$('fxuse');if(u0)u0.innerHTML=fxUse();upd();return}S.fx[id]=Math.round(it.secs*(1+.25*(S.own.pours||0)+(has('choker')?.25:0)));qEv('use');const a=$('fxact'),u=$('fxuse');if(a)a.innerHTML=fxAct();if(u)u.innerHTML=fxUse()}
 const fxAct=()=>Object.keys(S.fx).map(k=>`<span class='fxp'>${ITEMS.find(x=>x.id===k).n} <b>${mmss(S.fx[k])}</b></span>`).join('');
 const fxUse=()=>ITEMS.filter(it=>S.inv[it.id]>0&&!fxOn(it.id)).map(it=>`<button class='fxb' ${S.timeUp?'disabled':''} onclick="useItem('${it.id}')">${it.n} <b>×${S.inv[it.id]}</b></button>`).join('');
 const fxHTML=()=>(ITEMS.some(i=>S.inv[i.id]>0)||Object.keys(S.fx).length||gActs().length)?`<div class='fxrow'><span id='fxact'>${fxAct()}</span><span id='fxuse'>${fxUse()}</span><span id='fxgear'>${gearBtns()}</span></div>`:'';
-function buyItem(id){const it=ITEMS.find(x=>x.id===id);if(it&&S.yel>=iprice(it)){S.yel-=iprice(it);S.inv[id]=(S.inv[id]||0)+1;draw()}}
-const shopHTML=()=>`<div class="panel">`+ITEMS.map(it=>`<div class="up"><div class="tx"><div class="nm">${it.n}</div><div class="ds">${it.d}</div><div class="ds">Owned: <b style="color:var(--ink)">${S.inv[it.id]||0}</b> · one use each, use it during a day</div></div><button class="yb" ${S.yel<iprice(it)?'disabled':''} onclick="buyItem('${it.id}')">${fmtY(iprice(it))}</button></div>`).join('')+`</div>`;
+function buyItem(id){const it=ITEMS.find(x=>x.id===id);if(it&&!(it.min&&S.day<it.min)&&S.yel>=iprice(it)){S.yel-=iprice(it);S.inv[id]=(S.inv[id]||0)+1;draw()}}
+const shopHTML=()=>`<div class="panel">`+ITEMS.map(it=>{const lk=!!(it.min&&S.day<it.min);return `<div class="up${lk?' lkd':''}"><div class="tx"><div class="nm">${it.n}</div><div class="ds">${lk?'Unlocks on day '+it.min:it.d}</div><div class="ds">Owned: <b style="color:var(--ink)">${S.inv[it.id]||0}</b> · one use each, use it during a day</div></div><button class="yb" ${lk||S.yel<iprice(it)?'disabled':''} onclick="buyItem('${it.id}')">${lk?'Day '+it.min:fmtY(iprice(it))}</button></div>`}).join('')+`</div>`;
 function applyResult(net){ // every game result goes through here
   if(net>0&&S.ev==='high')net=Math.round(net*1.25);else if(net<0&&S.ev==='high')net=Math.round(net*1.1);
   if(net>0&&S.ev==='tax')net=Math.round(net*.9);
+  if(net<0&&hasMod('heavy'))net=Math.round(net*1.15);
+  if(net>0&&fxOn('goldrush'))net=Math.round(net*2.5);
   if(net>0&&fxOn('cigar'))net=Math.round(net*1.5);
   if(net>0&&fxOn('champ'))net*=2;
   if(net>0&&fxOn('chip')){net*=3;delete S.fx.chip}
   if(net<0&&fxOn('policy')){delete S.fx.policy;S.kept=true;return 0}
   if(net<0&&fxOn('compress'))net=Math.round(net*.5);
+  if(net<0&&fxOn('armor'))net=Math.round(net*.25);
   if(net>0&&has('tophat'))net=Math.round(net*1.15);
   if(net>0&&has('horseshoe'))net=Math.round(net*(1+.05*Math.min(5,S.streak||0)));
   if(net>0&&has('midas')&&Math.random()<.1)net*=3;
@@ -527,10 +584,17 @@ function applyResult(net){ // every game result goes through here
   if(net<0&&fxOn('cig')&&Math.random()<.3){S.kept=true;return 0}
   if(net>0&&S.own.win)net=Math.round(net*(1+pctW(S.own.win)/100));
   if(net<0&&S.own.loss)net=Math.round(net*(1-pctW(S.own.loss)/100));
+  if(net>=500&&has('hrring'))net=Math.round(net*1.2);
+  if(net>0&&has('halo'))net=Math.round(net*1.1);else if(net<0&&has('halo'))net=Math.round(net*.9);
+  if(net>0&&has('fortune')&&(S.gd.fw|0)<3){S.gd.fw=(S.gd.fw|0)+1;net=Math.round(net*1.5)}
+  if(net<0&&has('spurs')&&!S.gd.sp){S.gd.sp=1;net=Math.round(net*.5)}
+  if(net>=1000&&S.own.hroll)net=Math.round(net*(1+.1*S.own.hroll));
+  if(net<=-500&&S.own.cush)net=Math.round(net*(1-.1*S.own.cush));
+  if(net<0&&yl('llim')){const cp=[1,.25,.15][yl('llim')];net=Math.max(net,-Math.round(Math.max(0,S.bank)*cp))}
   const st=S.st||(S.st={w:0,l:0,big:0,peak:START});if(net>0){st.w++;st.big=Math.max(st.big,net)}else if(net<0)st.l++;
   S.bank+=net;st.peak=Math.max(st.peak,S.bank);return net}
 function earned(){return S.bank-S.startBank}
-function startDay(){S.gd={};S.fx={};if(S.ev==='lucky')S.fx.whiskey=60;S.bank+=has('loafers')?50:0;S.kept=false;S.qToday=[];S.streak=0;(S.quests||[]).forEach(q=>{q.fresh=false;if(q.type==='earn')q.prog=0});S.startBank=S.bank;S.t=dayLen();S.view='day';S.timeUp=false;S.tab=S.tab||'bj';S.bc={bet:(S.bc&&S.bc.bet)||50,pick:(S.bc&&S.bc.pick)||'p',msg:''};if(!bcShoe.length)bcShuffle();S.pk={phase:'bet',bet:(S.pk&&S.pk.bet)||50,cards:[],hold:[0,0,0,0,0],msg:''};S.bj={phase:'bet',bet:(S.bj&&S.bj.bet)||50,hands:[],i:0,d:[],sp:false,msg:''};
+function startDay(){S.gd={};S.fx={};if(S.ev==='lucky')S.fx.whiskey=60;S.bank+=(has('loafers')?50:0)+Math.round(S.bank*(.02*(S.own.bankb||0)+(has('stride')?.05:0)));S.kept=false;S.qToday=[];S.streak=0;(S.quests||[]).forEach(q=>{q.fresh=false;if(q.type==='earn')q.prog=0});S.startBank=S.bank;S.t=dayLen();S.view='day';S.timeUp=false;S.tab=S.tab||'bj';S.bc={bet:(S.bc&&S.bc.bet)||50,pick:(S.bc&&S.bc.pick)||'p',msg:''};if(!bcShoe.length)bcShuffle();S.pk={phase:'bet',bet:(S.pk&&S.pk.bet)||50,cards:[],hold:[0,0,0,0,0],msg:''};S.bj={phase:'bet',bet:(S.bj&&S.bj.bet)||50,hands:[],i:0,d:[],sp:false,msg:''};
   const o=S.rl||{};S.rl={mode:'n',sel:null,chip:o.chip||25,hist:[],prev:o.prev||[],spinning:false,rot:o.rot||0,last:o.last||[],res:'',err:''};
   const so=S.sl||{};S.sl={bet:so.bet||50,spinning:false,res:'',vis:so.vis||[[slPick(),slPick(),slPick()],[slPick(),slPick(),slPick()],[slPick(),slPick(),slPick()]]};
   clearInterval(tick);tick=setInterval(()=>{const fz=fxTick();if((fz?S.t:--S.t)<=0){S.t=0;clearInterval(tick);const busy=S.bj.phase!=='bet'||S.pk.phase!=='bet'||S.rl.spinning||S.sl.spinning;
@@ -542,7 +606,7 @@ function endDay(){
   if(S.bank<q){
     let by='Second Chance';if(S.lives>0)S.lives--;else if(has('phoenix')&&!S.phx){S.phx=true;by='Phoenix Feather'}else{recUpdate(S.day-1,true);S.view='over';return draw()}
     S.last={e,q,over,gain:0,bonus:0,bank:S.bank,yel:S.bank,int:intr,saved:true,by}}
-  else{qMax('over',over);const bonus=S.own.mag||0;S.last={e,q,over,gain:3+Math.floor(over/10)+bonus,bonus,bank:S.bank,yel:S.bank,int:intr}}
+  else{qMax('over',over);const bonus=(S.own.mag||0)+yl('broker')+(has('ledger')?1:0),mb=modBonus();S.last={e,q,over,gain:Math.round((3+Math.floor(over/10)+bonus)*(1+mb/100)),bonus,mb,bank:S.bank,yel:S.bank,int:intr}}
   recUpdate(S.last.saved?S.day-1:S.day,false);S.stars+=S.last.gain;S.yel+=S.bank;S.prevEnd=S.bank;S.nev=pickEvent(S.day+1);S.view='done';draw()}
 /* daily events */
 const EVS=[{id:'high',n:'High Roller Night',d:'Wins pay 25% more and losses cost 10% more.'},{id:'lucky',n:'Lucky Hour',d:'Luck is with you for the first minute.'},{id:'rush',n:'Rush Hour',d:'The day is 60 seconds shorter and the quota is 10% lower.'},{id:'slots',n:'Slot Fever',d:'Slot wins pay 50% more.',min:2},{id:'cards',n:'Card Night',d:'Blackjack pays 2 to 1.'},{id:'quiet',n:'Quiet Night',d:'30 extra seconds on the clock.'},{id:'tax',n:'Tax Audit',d:'Wins are taxed 10%, but the quota is 15% lower.'},{id:'fortune',n:'Fortune Night',d:'Roulette wins pay 25% more.'},{id:'poker',n:'Poker Night',d:'Video poker and baccarat wins pay 50% more.',min:3}];
@@ -550,7 +614,7 @@ const evOf=id=>EVS.find(e=>e.id===id);
 function pickEvent(day){if(day<2||Math.random()<.4)return null;const ok=EVS.filter(e=>!e.min||day>=e.min);return ok[rnd(ok.length)].id}
 const evBanner=id=>{const e=id&&evOf(id);return e?`<div class='panel ev'><div class='cap'>Tonight at the casino</div><div class='evn'>${e.n}</div><div class='ds'>${e.d}</div></div>`:''};
 function nextDay(){S.day++;S.ev=S.nev||null;S.nev=null;S.view='upgrades';newQuest();draw()}
-function buy(id){const l=S.own[id]||0,c=cost(id);if(l<MAXLV&&S.stars>=c){S.stars-=c;S.own[id]=l+1;draw()}}
+function buy(id){const u=UP.find(x=>x.id===id),l=S.own[id]||0,c=cost(id);if(u&&u.min&&S.day<u.min)return;if(l<MAXLV&&S.stars>=c){S.stars-=c;S.own[id]=l+1;S.flash=id;draw()}}
 
 /* blackjack */
 const SU=['♠','♥','♦','♣'],RK=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
@@ -862,7 +926,7 @@ function cfSettle(res,w,final,cur){
 /* yellow dollar upgrades */
 const fmtY=n=>'Y$'+Math.round(n).toLocaleString();
 const yl=id=>S.yown[id]||0;
-const dayLen=()=>DAY_SECS+(S.ev==='rush'?-60:0)+(S.ev==='quiet'?30:0)+(yl('time')?30*Math.pow(2,yl('time')-1):0)+(has('fedora')?20:0)+(has('goldboots')?60:0);
+const dayLen=()=>DAY_SECS+(S.ev==='rush'?-60:0)+(S.ev==='quiet'?30:0)+(yl('time')?30*Math.pow(2,yl('time')-1):0)+(has('fedora')?20:0)+(has('nightcap')?30:0)+(has('goldboots')?60:0)-(hasMod('brisk')?60:0);
 const BJTXT=['3 to 2','2 to 1','5 to 2'];
 const bjPay=()=>1.5+(S.ev==='cards'?.5:0)+(fxOn('marked')?.5:0)+(yl('bj')?.5*Math.pow(2,yl('bj')-1):0)+(has('gilded')?.25:0);
 const bjPayTxt=()=>fxOn('marked')?(Number.isInteger(bjPay())?`${bjPay()} to 1`:`${Math.round(bjPay()*4)} to 4`):has('gilded')?`${Math.round(bjPay()*4)} to 4`:BJTXT[yl('bj')];
@@ -880,15 +944,19 @@ const YUP=[
  {id:'interest',n:'Interest',base:3000,fx:l=>`+${2*2**(l-1)}% of your balance when the day ends`},
  {id:'life',n:'Second Chance',base:5000,fx:l=>`Survive ${l} missed quota${l>1?'s':''}`},
  {id:'pkroy',n:'Royal Odds',base:2500,cur0:'Video poker: royal flush pays 250 to 1',fx:l=>`Video poker: royal flush pays ${[250,400,600][l]} to 1`},
- {id:'bcnat',n:'Natural Luck',base:2500,fx:l=>`Baccarat: +${20*l}% when you win with a natural 8 or 9`}];
-const ycost=u=>u.base*Math.pow(2,yl(u.id));
+ {id:'bcnat',n:'Natural Luck',base:2500,fx:l=>`Baccarat: +${20*l}% when you win with a natural 8 or 9`},
+ {id:'llim',n:'Loss Limit',min:8,sc:1,base:2500,cur0:'A single loss has no limit',fx:l=>`A single loss never costs more than ${[100,25,15][l]}% of your balance`},
+ {id:'cdisc',n:'Case Discount',min:8,sc:1,base:2000,fx:l=>`Gear cases cost ${20*l}% less`},
+ {id:'hag',n:'Haggler',min:8,sc:1,base:2000,fx:l=>`Shop items cost ${10*l}% less`},
+ {id:'broker',n:'Star Broker',min:10,sc:1,base:3500,fx:l=>`+${l} bonus star${l>1?'s':''} each day you pass`}];
+const ycost=u=>Math.round(u.base*(u.sc?pm():1)*Math.pow(2,yl(u.id))/10)*10;
 function upRows(list,lv,costOf,buy,bal,price,cls,extra){
- return `<div class="panel">`+list.map(u=>{const l=lv(u.id),mx=l>=MAXLV,c=costOf(u);
-  const eff=(mx?`${u.fx(l)} · maxed`:`${l?u.fx(l)+' → ':(u.cur0?u.cur0+' → ':'')}${u.fx(l+1)}`)+(extra?extra(u):'');
-  return `<div class="up"><div class="tx"><div class="nm">${u.n}</div><div class="ds">${eff}</div><div class="pips">${Array.from({length:MAXLV},(_,i)=>`<i class="${i<l?'on':''}"></i>`).join('')}</div></div><button class="${cls}" ${mx||bal<c?'disabled':''} onclick="${buy}('${u.id}')">${mx?'Maxed':price(c)}</button></div>`}).join('')+`</div>`}
+ return `<div class="panel">`+list.map(u=>{const l=lv(u.id),mx=l>=MAXLV,c=costOf(u),lk=!!(u.min&&S.day<u.min);
+  const eff=lk?`Unlocks on day ${u.min}`:(mx?`${u.fx(l)} · maxed`:`${l?u.fx(l)+' → ':(u.cur0?u.cur0+' → ':'')}${u.fx(l+1)}`)+(extra?extra(u):'');
+  return `<div class="up${lk?' lkd':''}${S.flash===u.id?' flash':''}"><div class="tx"><div class="nm">${u.n}</div><div class="ds">${eff}</div><div class="pips">${Array.from({length:MAXLV},(_,i)=>`<i class="${i<l?'on':''}"></i>`).join('')}</div></div><button class="${cls}" ${mx||lk||bal<c?'disabled':''} onclick="${buy}('${u.id}')">${mx?'Maxed':lk?'Day '+u.min:price(c)}</button></div>`}).join('')+`</div>`}
 const upHTML=()=>upRows(UP,id=>S.own[id]||0,u=>cost(u.id),'buy',S.stars,c=>'★ '+c,'');
 const yuHTML=()=>upRows(YUP,yl,ycost,'buyY',S.yel,fmtY,'yb',u=>u.id==='life'?` · ${S.lives||0} left`:'');
-function buyY(id){const u=YUP.find(x=>x.id===id),c=ycost(u);if(yl(id)<MAXLV&&S.yel>=c){S.yel-=c;S.yown[id]=yl(id)+1;if(id==='life')S.lives=(S.lives||0)+1;draw()}}
+function buyY(id){const u=YUP.find(x=>x.id===id),c=ycost(u);if(u.min&&S.day<u.min)return;if(yl(id)<MAXLV&&S.yel>=c){S.yel-=c;S.yown[id]=yl(id)+1;if(id==='life')S.lives=(S.lives||0)+1;S.flash=id;draw()}}
 
 function skip(){delete S.fx.watch;S.t=Math.min(S.t,1);upd()}
 function upd(){
@@ -933,7 +1001,7 @@ function recUpdate(done,over){const d=S.diff||'normal',st=S.st||{big:0,peak:S.ba
  if(over&&!S.recd){S.recd=1;REC.runs++}
  S.nr=nr;recSave()}
 /* achievements: each one earns a free gear case */
-const ACHS=[['big1k','Four Figures','Win $1,000 in one result'],['big5k','High Stakes','Win $5,000 in one result'],['big25k','Whale','Win $25,000 in one result'],['streak7','Hot Hand','Win 7 in a row'],['natural','Natural','Get a blackjack'],['double','Doubled Down','Win a doubled blackjack hand'],['straight','Straight Up','Hit a single number on roulette'],['triple','Triple Threat','Land three of a kind on slots'],['royal','Royal Treatment','Make a royal flush in video poker'],['fullhouse','Full House','Make a full house or better in video poker'],['day5','Regular','Pass day 5'],['day10','High Roller','Pass day 10'],['day15','Legend','Pass day 15'],['over100','Double Up','Finish a day 100% over quota'],['rich','Six Figures','Hold $100,000 at the end of a day'],['hard3','Hard Knocks','Pass day 3 on Hard'],['comeback','Second Wind','Survive a missed quota'],['quests10','Errand Runner','Complete 10 quests'],['quests25','Fixer','Complete 25 quests'],['shopper','Regular Customer','Use 10 shop items'],['gear10','Collector','Own 10 pieces of gear'],['gear25','Curator','Own 25 pieces of gear'],['fullkit','Fully Dressed','Equip a piece in all 8 slots']];
+const ACHS=[['big1k','Four Figures','Win $1,000 in one result'],['big5k','High Stakes','Win $5,000 in one result'],['big25k','Whale','Win $25,000 in one result'],['streak7','Hot Hand','Win 7 in a row'],['natural','Natural','Get a blackjack'],['double','Doubled Down','Win a doubled blackjack hand'],['straight','Straight Up','Hit a single number on roulette'],['triple','Triple Threat','Land three of a kind on slots'],['royal','Royal Treatment','Make a royal flush in video poker'],['fullhouse','Full House','Make a full house or better in video poker'],['day5','Regular','Pass day 5'],['day10','High Roller','Pass day 10'],['day15','Legend','Pass day 15'],['over100','Double Up','Finish a day 100% over quota'],['rich','Six Figures','Hold $100,000 at the end of a day'],['hard3','Hard Knocks','Pass day 3 on Hard'],['comeback','Second Wind','Survive a missed quota'],['quests10','Errand Runner','Complete 10 quests'],['quests25','Fixer','Complete 25 quests'],['shopper','Regular Customer','Use 10 shop items'],['gear10','Collector','Own 10 pieces of gear'],['gear25','Curator','Own 25 pieces of gear'],['fullkit','Fully Dressed','Equip a piece in all 8 slots'],['mod3','Handicapped','Pass day 3 with a modifier on'],['mod5','Against the Odds','Pass day 5 with 50% or more modifier bonus'],['day20','Immortal','Pass day 20'],['gear40','Hoarder','Own 40 pieces of gear']];
 function ach(id){if(REC.ach[id])return;REC.ach[id]=1;REC.tok=(REC.tok|0)+1;recSave();const a=ACHS.find(x=>x[0]===id);if(a)qToast(`<span class='cap'>Achievement</span><b>${a[1]}</b><span class='brass'>+1 free case</span>`)}
 function achList(){return `<div class='cap' style='margin:14px 0 6px'>Achievements · ${Object.keys(REC.ach).length} of ${ACHS.length}${REC.tok>0?` · ${REC.tok} free case${REC.tok>1?'s':''}`:''}</div><div class='achl'>${ACHS.map(([id,n,d])=>`<div class='ach${REC.ach[id]?' on':''}'><b>${n}</b><span>${d}</span></div>`).join('')}</div>`}
 /* first-run tips */
@@ -946,26 +1014,29 @@ function beginRun(){S.view='upgrades';draw()}
 function setDiff(k){DIFF=k;S.diff=k;try{localStorage.setItem('cq_diff',k)}catch(e){}draw()}
 function pane(k){S.pane=S.pane===k?null:k;draw()}
 function startHTML(){const sv=!!SV.info,P=S.pane,dd=DIFFS[DIFF];
- const seg=`<div class='seg' role='group' aria-label='Difficulty'>${Object.keys(DIFFS).map(k=>`<button class='${DIFF===k?'on':''}' onclick="setDiff('${k}')">${DIFFS[k].n}</button>`).join('')}</div><div class='msave' style='margin:6px 0 14px'>Quota: ${dpct(DIFF)}% more than the previous day's closing balance, rising ${dgr(DIFF)} points each day</div>`;
+ const seg=`<div class='seg' role='group' aria-label='Difficulty'>${Object.keys(DIFFS).map(k=>`<button class='${DIFF===k?'on':''}' onclick="setDiff('${k}')">${DIFFS[k].n}</button>`).join('')}</div><div class='msave' style='margin:6px 0 14px'>Quota: ${dpct(DIFF)}% more than the previous day's closing balance, rising ${dgr(DIFF)} points each day and faster after day 8</div>`;
  const opt=(k,l,v)=>`<div class='orow'><span>${l}</span><button class='${v?'on':''}' onclick="optToggle('${k}')">${v?'On':'Off'}</button></div>`;
  const rc=(l,v)=>`<div><div class='fig2'>${v}</div><div class='cap'>${l}</div></div>`;
- const body=P==='how'?`<div class='panel how'><ul><li><b>Each day is 5 minutes.</b> Play blackjack and roulette. Slots unlock on day 2 and video poker on day 3. When time runs out you finish the hand or spin in progress.</li><li><b>Hit the quota.</b> Day 1 needs ${fmt(Math.round(START*dd.m))} on ${dd.n}. After that it is ${dpct(DIFF)}% more than the balance you closed the day with, plus ${dgr(DIFF)} points for every day you survive.</li><li><b>You start with 2 Whiskeys.</b> Use them from the bar above the tabs for better luck for a minute.</li><li><b>Miss it and the run is over,</b> unless a Second Chance or Phoenix Feather saves you.</li><li><b>Stars</b> come from passing a day: 3, plus 1 for every 10% over quota. Spend them on upgrades.</li><li><b>Yellow dollars</b> equal your closing balance. Spend them on upgrades, shop items, cases and coin flips.</li><li><b>Quests and gear</b> add new rewards, abilities and passive bonuses as you go.</li></ul></div>`
+ const body=P==='how'?`<div class='panel how'><ul><li><b>Each day is 5 minutes.</b> Play blackjack and roulette. Slots unlock on day 2 and video poker on day 3. When time runs out you finish the hand or spin in progress.</li><li><b>Hit the quota.</b> Day 1 needs ${fmt(Math.round(START*dd.m))} on ${dd.n}. After that it is ${dpct(DIFF)}% more than the balance you closed the day with, plus ${dgr(DIFF)} points for every day you survive.</li><li><b>You start with 2 Whiskeys.</b> Use them from the bar above the tabs for better luck for a minute.</li><li><b>Miss it and the run is over,</b> unless a Second Chance or Phoenix Feather saves you.</li><li><b>Stars</b> come from passing a day: 3, plus 1 for every 10% over quota. Spend them on upgrades.</li><li><b>Yellow dollars</b> equal your closing balance. Spend them on upgrades, shop items, cases and coin flips.</li><li><b>Quests and gear</b> add new rewards, abilities and passive bonuses as you go.</li><li><b>Modifiers</b> on the main menu make a run harder in exchange for more stars each day. Late in a run, from day 8, new upgrades, shop items and a steeper quota appear.</li></ul></div>`
  :P==='rec'?`<div class='panel how'><div class='cap' style='margin-bottom:8px'>Records</div><div class='stats3'>${rc('Best day · Easy',REC.best.easy)}${rc('Best day · Normal',REC.best.normal)}${rc('Best day · Hard',REC.best.hard)}${rc('Biggest win',fmt(REC.big))}${rc('Highest balance',fmt(REC.peak))}${rc('Runs ended',REC.runs)}</div>${achList()}</div>`
+ :P==='mod'?`<div class='panel how'><div class='cap' style='margin-bottom:6px'>Run modifiers · +${modBonus()}% stars</div>${Object.keys(MODS).map(k=>`<div class='orow modrow'><span><b>${MODS[k].n}</b> <i>+${MODS[k].b}%</i><small>${MODS[k].d}</small></span><button class='${MODSEL[k]?'on':''}' onclick="modToggle('${k}')">${MODSEL[k]?'On':'Off'}</button></div>`).join('')}<div class='msave' style='margin:8px 0 0'>Each modifier you switch on makes the run harder and raises the stars you earn for passing a day. They apply to your next new run.</div></div>`
  :P==='set'?`<div class='panel how'>${opt('snd','Sound effects',!MUTE)}${opt('mus','Music',MUS)}${'vibrate' in navigator?opt('vib','Vibration',VIB):''}${opt('tips','Tips',TIPON)}</div>`:'';
- return `<div class='menu'><div class='mglow'></div><div class='mchips'>${chipSVG('#8f1f27',54)}${chipSVG('#14171a',66)}${chipSVG('#15533b',54)}</div><div class='cap mcap'>A game of quotas</div><h1 class='mt'>Casino<br>Quota</h1><div class='mrule'></div><p class='msub'>Start with $1,000. Beat the house, hit tomorrow's number, and never miss the quota.</p>${sv?`<button class='go mbtn' onclick='continueRun()'>Continue</button><div class='msave'>Day ${SV.info.day} · Balance ${fmt(SV.info.bank)} · ★ ${SV.info.stars}</div>`:''}${sv&&S.cn?'':seg}<button class='${sv?'mbtn2 mnew':'go mbtn'}' onclick='newClick()'>${S.cn?'Tap again to replace the saved run':'New run'}</button><div class='mlinks'><button onclick="pane('how')" class='${P==='how'?'on':''}'>How to play</button><button onclick="pane('rec')" class='${P==='rec'?'on':''}'>Records</button><button onclick="pane('set')" class='${P==='set'?'on':''}'>Settings</button></div>${body}</div>`}
+ return `<div class='menu'><div class='mglow'></div><div class='mchips'>${chipSVG('#8f1f27',54)}${chipSVG('#14171a',66)}${chipSVG('#15533b',54)}</div><div class='cap mcap'>A game of quotas</div><h1 class='mt'>Casino<br>Quota</h1><div class='mrule'></div><p class='msub'>Start with $1,000. Beat the house, hit tomorrow's number, and never miss the quota.</p>${sv?`<button class='go mbtn' onclick='continueRun()'>Continue</button><div class='msave'>Day ${SV.info.day} · Balance ${fmt(SV.info.bank)} · ★ ${SV.info.stars}</div>`:''}${sv&&S.cn?'':seg}${modBonus()&&!(sv&&S.cn)?`<div class='msave' style='margin:-8px 0 12px;color:var(--brass)'>New run modifiers: +${modBonus()}% stars</div>`:''}<button class='${sv?'mbtn2 mnew':'go mbtn'}' onclick='newClick()'>${S.cn?'Tap again to replace the saved run':'New run'}</button><div class='mlinks'><button onclick="pane('how')" class='${P==='how'?'on':''}'>How to play</button><button onclick="pane('rec')" class='${P==='rec'?'on':''}'>Records</button><button onclick="pane('mod')" class='${P==='mod'?'on':''}'>Modifiers</button><button onclick="pane('set')" class='${P==='set'?'on':''}'>Settings</button></div>${body}</div>`}
+function countUp(){try{if(matchMedia('(prefers-reduced-motion:reduce)').matches)return}catch(e){}document.querySelectorAll('[data-cu]').forEach(el=>{const v=+el.dataset.cu,k=el.dataset.k,t0=performance.now(),f=x=>k==='m'?fmt(x):k==='s'?'★ +'+Math.round(x):'+'+fmtY(Math.round(x));const st=t=>{const p=Math.min(1,(t-t0)/850),e=1-Math.pow(1-p,3);el.textContent=f(v*e);if(p<1&&el.isConnected)requestAnimationFrame(st);else el.textContent=f(v)};requestAnimationFrame(st)})}
 function draw(){
   const a=$('app');let h='';
   if(S.view==='start'){h=startHTML()}
   else if(S.view==='upgrades'){
-    h=`<div class="panel head center"><div class="cap">Before day ${S.day} · ${DIFFS[S.diff||'normal'].n}</div><div class="wal"><div><div class="stars"><span>★</span>${S.stars}</div><div class="cap">Stars</div></div><div><div class="stars yel"><span>Y$</span>${S.yel.toLocaleString()}</div><div class="cap">Yellow dollars</div></div></div><div class="sub">Balance <b>${fmt(S.bank)}</b> · Quota to reach <b>${fmt(quotaFor(S.day))}</b></div></div>`+evBanner(S.ev)+tipHTML('up')+`<div class="panel"><div class="cap">Quests</div>${qPanel()}</div>`+utabsHTML()+(S.utab==='cf'?cfHTML():S.utab==='yu'?yuHTML():S.utab==='shop'?shopHTML():S.utab==='cs'?casesHTML():upHTML())+`<button class="go" ${S.cf.spinning?'disabled':''} onclick="startDay()">Begin day ${S.day}</button><div class="skrow"><button class="sk sndb" onclick="sndToggle()">${sndLbl()}</button></div>`}
+    h=`<div class="panel head center"><div class="cap">Before day ${S.day} · ${DIFFS[S.diff||'normal'].n}</div><div class="wal"><div><div class="stars"><span>★</span>${S.stars}</div><div class="cap">Stars</div></div><div><div class="stars yel"><span>Y$</span>${S.yel.toLocaleString()}</div><div class="cap">Yellow dollars</div></div></div><div class="sub">Balance <b>${fmt(S.bank)}</b> · Quota to reach <b>${fmt(quotaFor(S.day))}</b></div>${modBonus()?`<div class="sub brass" style="margin-top:2px">${modNames()} · +${modBonus()}% stars</div>`:''}</div>`+evBanner(S.ev)+tipHTML('up')+`<div class="panel"><div class="cap">Quests</div>${qPanel()}</div>`+utabsHTML()+(S.utab==='cf'?cfHTML():S.utab==='yu'?yuHTML():S.utab==='shop'?shopHTML():S.utab==='cs'?casesHTML():upHTML())+`<button class="go" ${S.cf.spinning?'disabled':''} onclick="startDay()">Begin day ${S.day}</button><div class="skrow"><button class="sk sndb" onclick="sndToggle()">${sndLbl()}</button></div>`}
   else if(S.view==='day'){
     h=`<div class="panel hud"><div><div class="cap">Day ${S.day}${S.ev?' · '+evOf(S.ev).n:''}</div><div id="time" class="num tm"></div></div><div class="hr"><div class="cap">Balance <span id="qt"></span></div><div id="earn" class="num bal"></div></div><div class="track"><i id="prog"></i></div></div>`+fxHTML()+tabsHTML()+tipHTML(S.tab)+(S.tab==='rl'?rlHTML():S.tab==='sl'?slHTML():S.tab==='pk'?pkHTML():S.tab==='bc'?bcHTML():S.tab==='q'?qHTML():bjHTML())+`<div class="skrow"><button class="sk" onclick="skip()">End day early</button><button class="sk sndb" onclick="sndToggle()">${sndLbl()}</button></div>`}
   else if(S.view==='done'){
     const L=S.last;
-    h=`<div class="panel center"><div class="cap">Day ${S.day} settled</div><div class="fig ${L.e>=0?'pos':'neg'}">${fmt(L.e)}</div><div class="cap">earned today</div><p class="txt">Closing balance ${fmt(L.bank)} against a quota of ${fmt(L.q)}: ${L.saved?`<b class="neg">${Math.abs(L.over).toFixed(1)}%</b> short. ${L.by||'Second Chance'} used, so the run continues.`:`<b class="brass">${L.over.toFixed(1)}%</b> over.`}${L.int?` Includes ${fmt(L.int)} interest.`:''}</p><p class="txt">Tomorrow's quota: <b class="brass">${fmt(quotaFor(S.day+1,S.nev))}</b>, which is ${Math.round((dm(S.day+1)-1)*100)}% more than tonight's balance.${S.nev?` Tomorrow: <b class="brass">${evOf(S.nev).n}</b>.`:''}</p><div class="gain">★ +${L.gain}</div><div class="cap">3 stars for passing, plus 1 for every 10% over quota${L.bonus?`, plus ★ ${L.bonus} from Star Magnet`:''}</div><div class="gain yel">+${fmtY(L.yel)}</div><div class="cap">Yellow dollars, equal to your closing balance</div>${(S.qToday&&S.qToday.length)?`<div class="cap" style="margin-top:12px">Quests completed</div>`+S.qToday.map(x=>`<div class="txt" style="margin:2px 0">${x.txt} · <b class="brass">${x.rew}</b></div>`).join(''):''}</div><button class="go" onclick="nextDay()">Continue</button>`}
+    h=`<div class="panel center"><div class="stamp ${L.saved?'sv':'ok'}">${L.saved?'Run saved':'Quota met'}</div><div class="cap">Day ${S.day} settled</div><div class="fig ${L.e>=0?'pos':'neg'}" data-cu="${L.e}" data-k="m">${fmt(L.e)}</div><div class="cap">earned today</div><p class="txt">Closing balance ${fmt(L.bank)} against a quota of ${fmt(L.q)}: ${L.saved?`<b class="neg">${Math.abs(L.over).toFixed(1)}%</b> short. ${L.by||'Second Chance'} used, so the run continues.`:`<b class="brass">${L.over.toFixed(1)}%</b> over.`}${L.int?` Includes ${fmt(L.int)} interest.`:''}</p><p class="txt">Tomorrow's quota: <b class="brass">${fmt(quotaFor(S.day+1,S.nev))}</b>, which is ${Math.round((dm(S.day+1)-1)*100)}% more than tonight's balance.${S.nev?` Tomorrow: <b class="brass">${evOf(S.nev).n}</b>.`:''}</p><div class="gain" data-cu="${L.gain}" data-k="s">★ +${L.gain}</div><div class="cap">3 stars for passing, plus 1 for every 10% over quota${L.bonus?`, plus ★ ${L.bonus} in bonuses`:''}${L.mb?`, then +${L.mb}% from modifiers`:''}</div><div class="gain yel" data-cu="${L.yel}" data-k="y">+${fmtY(L.yel)}</div><div class="cap">Yellow dollars, equal to your closing balance</div>${(S.qToday&&S.qToday.length)?`<div class="cap" style="margin-top:12px">Quests completed</div>`+S.qToday.map(x=>`<div class="txt" style="margin:2px 0">${x.txt} · <b class="brass">${x.rew}</b></div>`).join(''):''}</div><button class="go" onclick="nextDay()">Continue</button>`}
   else{const st=S.st||{w:0,l:0,big:0,peak:S.bank},rc=(l,v)=>`<div><div class="fig2">${v}</div><div class="cap">${l}</div></div>`;
-    h=`<div class="panel center"><div class="cap">Run over · ${DIFFS[S.diff||'normal'].n}</div><h2 class="fig">Quota missed</h2><p class="txt">You ended day ${S.day} with ${fmt(S.bank)}, short of the ${fmt(quotaFor(S.day))} quota.</p>${(S.nr&&S.nr.length)?`<div class="nrec">${S.nr.map(x=>`<span>New record · ${x}</span>`).join('')}</div>`:''}<div class="stats3">${rc('days completed',S.day-1)}${rc('total earned',`<span class="${S.bank-START>=0?'pos':'neg'}">${fmt(S.bank-START)}</span>`)}${rc('biggest win',fmt(st.big))}${rc('highest balance',fmt(st.peak))}${rc('wins',st.w)}${rc('losses',st.l)}</div></div><button class="go" onclick="newRun()">New run</button><button onclick="toMenu()">Main menu</button>`}
-  a.innerHTML=h;upd();if(S.view==='upgrades'||S.view==='done')queueSave();else if(S.view==='over'&&SV.info)svClear()}
+    h=`<div class="panel center overp"><div class="stamp sv">Run over</div><div class="cap">${DIFFS[S.diff||'normal'].n}${modBonus()?' · '+modNames():''}</div><h2 class="fig">Quota missed</h2><p class="txt">You ended day ${S.day} with ${fmt(S.bank)}, short of the ${fmt(quotaFor(S.day))} quota.</p>${(S.nr&&S.nr.length)?`<div class="nrec">${S.nr.map(x=>`<span>New record · ${x}</span>`).join('')}</div>`:''}<div class="stats3">${rc('days completed',S.day-1)}${rc('total earned',`<span class="${S.bank-(S.mods&&S.mods.lean?500:START)>=0?'pos':'neg'}">${fmt(S.bank-(S.mods&&S.mods.lean?500:START))}</span>`)}${rc('biggest win',fmt(st.big))}${rc('highest balance',fmt(st.peak))}${rc('wins',st.w)}${rc('losses',st.l)}</div></div><button class="go" onclick="newRun()">New run</button><button onclick="toMenu()">Main menu</button>`}
+  a.innerHTML=h;S.flash=null;if(S._lv!==S.view){S._lv=S.view;a.classList.remove('vrise');void a.offsetWidth;a.classList.add('vrise');if(S.view==='done')countUp()}
+  upd();if(S.view==='upgrades'||S.view==='done')queueSave();else if(S.view==='over'&&SV.info)svClear()}
 /* sound: all effects are synthesized, nothing to download */
 let AC=null,MG=null,NB=null,MUTE=false,LASTSFX=0,MUS=true,VIB=true;try{MUTE=localStorage.getItem('cq_mute')==='1';MUS=localStorage.getItem('cq_mus')!=='0';VIB=localStorage.getItem('cq_vib')!=='0'}catch(e){}
 function vib(p){if(VIB&&!MUTE&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
@@ -1048,12 +1119,12 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 })();
 (function(){const wrap=(n,f)=>{const o=window[n];if(typeof o!=='function')return;window[n]=function(){let called=false,res;const o2=function(){called=true;res=o.apply(null,arguments);return res};try{return f(o2,arguments)}catch(e){return called?res:o.apply(this,arguments)}}};
  const ap=(o,a)=>o.apply(null,a);
- const gearAch=()=>{const n=Object.keys(S.gear.owned).length;if(n>=10)ach('gear10');if(n>=25)ach('gear25');if(Object.keys(S.gear.eq).length>=8)ach('fullkit')};
+ const gearAch=()=>{const n=Object.keys(S.gear.owned).length;if(n>=10)ach('gear10');if(n>=25)ach('gear25');if(n>=40)ach('gear40');if(Object.keys(S.gear.eq).length>=8)ach('fullkit')};
  wrap('applyResult',(o,a)=>{const r=ap(o,a);if(r>=1000)ach('big1k');if(r>=5000)ach('big5k');if(r>=25000)ach('big25k');return r});
  wrap('qWL',(o,a)=>{const r=ap(o,a);if((S.streak||0)>=7)ach('streak7');return r});
  wrap('qEv',(o,a)=>{const t=a[0];const r=ap(o,a);({bjnat:'natural',bjdbl:'double',rlstraight:'straight',sl3:'triple'})[t]&&ach(({bjnat:'natural',bjdbl:'double',rlstraight:'straight',sl3:'triple'})[t]);return r});
  wrap('pkDraw',(o,a)=>{const r=ap(o,a);const h=S.pk.hit;if(h===0)ach('royal');if(h>=0&&h<=3)ach('fullhouse');return r});
- wrap('endDay',(o,a)=>{const r=ap(o,a);if(S.view==='done'){if(S.last.saved)ach('comeback');else{const d=S.day;if(d>=5)ach('day5');if(d>=10)ach('day10');if(d>=15)ach('day15');if(S.last.over>=100)ach('over100');if(S.bank>=100000)ach('rich');if(S.diff==='hard'&&d>=3)ach('hard3')}}return r});
+ wrap('endDay',(o,a)=>{const r=ap(o,a);if(S.view==='done'){if(S.last.saved)ach('comeback');else{const d=S.day;if(d>=5)ach('day5');if(d>=10)ach('day10');if(d>=15)ach('day15');if(d>=20)ach('day20');if(d>=3&&S.last.mb>0)ach('mod3');if(d>=5&&S.last.mb>=50)ach('mod5');if(S.last.over>=100)ach('over100');if(S.bank>=100000)ach('rich');if(S.diff==='hard'&&d>=3)ach('hard3')}}return r});
  wrap('qDone',(o,a)=>{const r=ap(o,a);REC.q=(REC.q|0)+1;if(REC.q>=10)ach('quests10');if(REC.q>=25)ach('quests25');recSave();return r});
  wrap('useItem',(o,a)=>{const n=JSON.stringify(S.inv);const r=ap(o,a);if(JSON.stringify(S.inv)!==n){REC.use=(REC.use|0)+1;if(REC.use>=10)ach('shopper');recSave()}return r});
  wrap('openCase',(o,a)=>{const r=ap(o,a);gearAch();return r});
