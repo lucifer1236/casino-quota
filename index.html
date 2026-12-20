@@ -1,16 +1,3 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a0c0b">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Casino Quota">
-<link rel="icon" type="image/png" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-180.png">
-<style>:root{color-scheme:dark;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}html,body{background:#0a0c0b}body{margin:0;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Casino Quota</title>
 <meta name="claude:search" content="A single-player casino game built around a daily money quota. Start with $1000, play blackjack, European roulette, slots, video poker and baccarat against a five-minute day timer, reach the quota to earn stars, and spend stars and yellow dollars on upgrades, shop items, quests and collectable gear cases. Roguelike structure with difficulty levels, daily events and achievements. Virtual money only. Dark, brass-and-felt casino look. Optional run modifiers raise the challenge for bonus stars.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -1035,7 +1022,7 @@ function draw(){
     h=`<div class="panel center"><div class="stamp ${L.saved?'sv':'ok'}">${L.saved?'Run saved':'Quota met'}</div><div class="cap">Day ${S.day} settled</div><div class="fig ${L.e>=0?'pos':'neg'}" data-cu="${L.e}" data-k="m">${fmt(L.e)}</div><div class="cap">earned today</div><p class="txt">Closing balance ${fmt(L.bank)} against a quota of ${fmt(L.q)}: ${L.saved?`<b class="neg">${Math.abs(L.over).toFixed(1)}%</b> short. ${L.by||'Second Chance'} used, so the run continues.`:`<b class="brass">${L.over.toFixed(1)}%</b> over.`}${L.int?` Includes ${fmt(L.int)} interest.`:''}</p><p class="txt">Tomorrow's quota: <b class="brass">${fmt(quotaFor(S.day+1,S.nev))}</b>, which is ${Math.round((dm(S.day+1)-1)*100)}% more than tonight's balance.${S.nev?` Tomorrow: <b class="brass">${evOf(S.nev).n}</b>.`:''}</p><div class="gain" data-cu="${L.gain}" data-k="s">★ +${L.gain}</div><div class="cap">3 stars for passing, plus 1 for every 10% over quota${L.bonus?`, plus ★ ${L.bonus} in bonuses`:''}${L.mb?`, then +${L.mb}% from modifiers`:''}</div><div class="gain yel" data-cu="${L.yel}" data-k="y">+${fmtY(L.yel)}</div><div class="cap">Yellow dollars, equal to your closing balance</div>${(S.qToday&&S.qToday.length)?`<div class="cap" style="margin-top:12px">Quests completed</div>`+S.qToday.map(x=>`<div class="txt" style="margin:2px 0">${x.txt} · <b class="brass">${x.rew}</b></div>`).join(''):''}</div><button class="go" onclick="nextDay()">Continue</button>`}
   else{const st=S.st||{w:0,l:0,big:0,peak:S.bank},rc=(l,v)=>`<div><div class="fig2">${v}</div><div class="cap">${l}</div></div>`;
     h=`<div class="panel center overp"><div class="stamp sv">Run over</div><div class="cap">${DIFFS[S.diff||'normal'].n}${modBonus()?' · '+modNames():''}</div><h2 class="fig">Quota missed</h2><p class="txt">You ended day ${S.day} with ${fmt(S.bank)}, short of the ${fmt(quotaFor(S.day))} quota.</p>${(S.nr&&S.nr.length)?`<div class="nrec">${S.nr.map(x=>`<span>New record · ${x}</span>`).join('')}</div>`:''}<div class="stats3">${rc('days completed',S.day-1)}${rc('total earned',`<span class="${S.bank-(S.mods&&S.mods.lean?500:START)>=0?'pos':'neg'}">${fmt(S.bank-(S.mods&&S.mods.lean?500:START))}</span>`)}${rc('biggest win',fmt(st.big))}${rc('highest balance',fmt(st.peak))}${rc('wins',st.w)}${rc('losses',st.l)}</div></div><button class="go" onclick="newRun()">New run</button><button onclick="toMenu()">Main menu</button>`}
-  a.innerHTML=h;S.flash=null;if(S._lv!==S.view){S._lv=S.view;a.classList.remove('vrise');void a.offsetWidth;a.classList.add('vrise');if(S.view==='done')countUp()}
+  a.innerHTML=h;S.flash=null;if(S._lv!==S.view){S._lv=S.view;a.classList.remove('vrise');void a.offsetWidth;a.classList.add('vrise');clearTimeout(S._vt);S._vt=setTimeout(function(){a.classList.remove('vrise')},700);if(S.view==='done')countUp()}
   upd();if(S.view==='upgrades'||S.view==='done')queueSave();else if(S.view==='over'&&SV.info)svClear()}
 /* sound: all effects are synthesized, nothing to download */
 let AC=null,MG=null,NB=null,MUTE=false,LASTSFX=0,MUS=true,VIB=true;try{MUTE=localStorage.getItem('cq_mute')==='1';MUS=localStorage.getItem('cq_mus')!=='0';VIB=localStorage.getItem('cq_vib')!=='0'}catch(e){}
@@ -1132,5 +1119,3 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 })();
 toMenu();svLoad();
 </script>
-</body>
-</html>
